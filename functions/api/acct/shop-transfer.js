@@ -39,7 +39,10 @@ export const onRequest = handler(async ({ request, env }) => {
   await readJson(request); // endpoint intentionally accepts no amount or destination from the client
   const found = await accountByUid(env, uid);
   if (!found) throw new HttpError(404, 'حساب YASJOY VIP غير موجود');
-  const { number, acc } = found;
+  const { number } = found;
+  const source = await getDocMeta(env, `vipAccounts/${number}`);
+  if (!source) throw new HttpError(404, 'حساب YASJOY VIP غير موجود');
+  const acc = source.data;
   if (acc.methodId !== 'yas-shop') throw new HttpError(403, 'اختر فئة YAS SHOP واربط رقم VIP أولاً');
   const shopVipNumber = String(acc.walletNumber || '').trim().toUpperCase();
   if (!/^VIP-\d{6}$/.test(shopVipNumber)) throw new HttpError(409, 'رقم YAS SHOP VIP غير صالح؛ أعد ربط الحساب');
@@ -65,7 +68,7 @@ export const onRequest = handler(async ({ request, env }) => {
     const r = await commit(env, [
       write(env, `vipAccounts/${number}`, {
         set: [[['points'], 0], [['shopPendingTransferId'], id]],
-        updateTime: found.updateTime,
+        updateTime: source.updateTime,
       }),
       write(env, transferPath, {
         set: [
