@@ -3,6 +3,7 @@
 // Activates an account ID that the admin created in advance. Without a valid unused ID + its PIN nothing can be created.
 import { handler, json, HttpError, readJson, getDocMeta, commit, write, mustCommit, verifyIdToken, timingSafeEqual } from '../../_lib/fb.js';
 import { accountByUid, cleanNumber, cleanPin6, cleanText, pickMethod, isConflict } from '../../_lib/vip.js';
+import { callShop } from '../../_lib/shop-bridge.js';
 
 const MAX_FAILS = 5, LOCK_MS = 15 * 60 * 1000;
 
@@ -15,6 +16,11 @@ export const onRequest = handler(async ({ request, env }) => {
   const pin = cleanPin6(b.pin);
   const name = cleanText(b.name, 2, 40, 'your name');
   const { method, walletNumber } = await pickMethod(env, b.methodId, b.walletNumber);
+  if (method.id === 'yas-shop') {
+    if (!/^VIP-\\d{6}$/.test(walletNumber)) throw new HttpError(400, 'أدخل رقم YAS SHOP VIP بصيغة VIP-123456');
+    const link = await callShop(env, 'linkStatus', { yasjoyUid: uid, number: walletNumber });
+    if (!link.linked || link.status !== 'active') throw new HttpError(403, 'تحقق من ملكية حساب YAS SHOP عبر الرمز المرسل إلى بريد المتجر أولاً');
+  }
   if (await accountByUid(env, uid)) throw new HttpError(409, 'You already have an account on this Google account.');
   const slot = await getDocMeta(env, `vipAccounts/${number}`);
   if (!slot || slot.data.unclaimed !== true || slot.data.googleUid) throw new HttpError(400, 'This account ID is not valid or was already used');
