@@ -15,7 +15,14 @@ async function markTransfer(env, id, status, extra = {}, accountNumber = '') {
       set: [[['status'], status], ...Object.entries(extra).map(([k, v]) => [[k], v])],
       ts: [['updatedAt']], updateTime: snap.updateTime,
     })];
-    if (accountNumber) writes.push(write(env, `vipAccounts/${accountNumber}`, { set: [[['shopPendingTransferId'], '']], exists: true }));
+    if (accountNumber) {
+      const account = await getDocMeta(env, `vipAccounts/${accountNumber}`);
+      if (account && account.data.shopPendingTransferId === id) {
+        writes.push(write(env, `vipAccounts/${accountNumber}`, {
+          set: [[['shopPendingTransferId'], '']], updateTime: account.updateTime,
+        }));
+      }
+    }
     const r = await commit(env, writes);
     if (r.ok) return true;
     if (r.status !== 409) mustCommit(r, 'Update transfer status');
@@ -25,14 +32,29 @@ async function markTransfer(env, id, status, extra = {}, accountNumber = '') {
 
 async function refundReservation(env, transfer) {
   const accountPath = `vipAccounts/${transfer.number}`;
-  const r = await commit(env, [
-    write(env, accountPath, { set: [[['shopPendingTransferId'], '']], inc: [[['points'], transfer.points]], exists: true }),
-    write(env, `shopTransfers/${transfer.id}`, {
-      set: [[['status'], 'refunded'], [['refundReason'], 'YAS SHOP لم يضف الرصيد']],
-      ts: [['updatedAt']], exists: true,
-    }),
-  ]);
-  if (!r.ok) mustCommit(r, 'Refund reserved VIP points');
+  const transferPath = `shopTransfers/${transfer.id}`;
+  for (let i = 0; i < 3; i++) {
+    const [account, ledger] = await Promise.all([
+      getDocMeta(env, accountPath), getDocMeta(env, transferPath),
+    ]);
+    if (!account || !ledger) throw new HttpError(502, 'تعذّر التحقق من سجل الاسترداد؛ لا تعِد العملية يدوياً');
+    if (ledger.data.status === 'refunded') return true;
+    if (ledger.data.status !== 'pending') throw new HttpError(409, 'تم تغيير حالة التحويل؛ لم تُعَد النقاط تلقائياً');
+    const writes = [
+      write(env, accountPath, {
+        set: [[['shopPendingTransferId'], account.data.shopPendingTransferId === transfer.id ? '' : account.data.shopPendingTransferId || '']],
+        inc: [[['points'], transfer.points]], updateTime: account.updateTime,
+      }),
+      write(env, transferPath, {
+        set: [[['status'], 'refunded'], [['refundReason'], 'YAS SHOP لم يضف الرصيد']],
+        ts: [['updatedAt']], updateTime: ledger.updateTime,
+      }),
+    ];
+    const result = await commit(env, writes);
+    if (result.ok) return true;
+    if (result.status !== 409) mustCommit(result, 'Refund reserved VIP points');
+  }
+  throw new HttpError(502, 'تعذّر تأكيد إعادة النقاط؛ ستبقى العملية قيد المراجعة الآمنة');
 }
 
 export const onRequest = handler(async ({ request, env }) => {
