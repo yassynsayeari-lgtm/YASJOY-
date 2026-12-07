@@ -7,14 +7,16 @@ import { callShop } from '../../_lib/shop-bridge.js';
 
 const cents = (points) => Math.floor(Math.max(0, Math.floor(Number(points) || 0)) / 10) / 100;
 
-async function markTransfer(env, id, status, extra = {}) {
+async function markTransfer(env, id, status, extra = {}, accountNumber = '') {
   for (let i = 0; i < 3; i++) {
     const snap = await getDocMeta(env, `shopTransfers/${id}`);
     if (!snap) throw new HttpError(502, 'سجل التحويل غير موجود؛ لا تعِد الخصم يدوياً');
-    const r = await commit(env, [write(env, `shopTransfers/${id}`, {
+    const writes = [write(env, `shopTransfers/${id}`, {
       set: [[['status'], status], ...Object.entries(extra).map(([k, v]) => [[k], v])],
       ts: [['updatedAt']], updateTime: snap.updateTime,
-    })]);
+    })];
+    if (accountNumber) writes.push(write(env, `vipAccounts/${accountNumber}`, { set: [[['shopPendingTransferId'], '']], exists: true }));
+    const r = await commit(env, writes);
     if (r.ok) return true;
     if (r.status !== 409) mustCommit(r, 'Update transfer status');
   }
@@ -24,7 +26,7 @@ async function markTransfer(env, id, status, extra = {}) {
 async function refundReservation(env, transfer) {
   const accountPath = `vipAccounts/${transfer.number}`;
   const r = await commit(env, [
-    write(env, accountPath, { inc: [[['points'], transfer.points]], exists: true }),
+    write(env, accountPath, { set: [[['shopPendingTransferId'], '']], inc: [[['points'], transfer.points]], exists: true }),
     write(env, `shopTransfers/${transfer.id}`, {
       set: [[['status'], 'refunded'], [['refundReason'], 'YAS SHOP لم يضف الرصيد']],
       ts: [['updatedAt']], exists: true,
@@ -47,9 +49,17 @@ export const onRequest = handler(async ({ request, env }) => {
   const shopVipNumber = String(acc.walletNumber || '').trim().toUpperCase();
   if (!/^VIP-\d{6}$/.test(shopVipNumber)) throw new HttpError(409, 'رقم YAS SHOP VIP غير صالح؛ أعد ربط الحساب');
 
-  const rows = await queryEq(env, 'shopTransfers', 'number', number, 100);
-  const pending = rows.filter((x) => x.data.uid === uid && x.data.status === 'pending')
-    .sort((a, b) => Date.parse(b.data.createdAt || 0) - Date.parse(a.data.createdAt || 0))[0];
+  let pending = null;
+  const pendingId = String(acc.shopPendingTransferId || '');
+  if (/^[A-Za-z0-9_-]{12,50}$/.test(pendingId)) {
+    const pendingDoc = await getDocMeta(env, `shopTransfers/${pendingId}`);
+    if (pendingDoc && pendingDoc.data.uid === uid && pendingDoc.data.status === 'pending') pending = { id: pendingId, data: pendingDoc.data };
+  }
+  if (!pending) {
+    const rows = await queryEq(env, 'shopTransfers', 'number', number, 100);
+    pending = rows.filter((x) => x.data.uid === uid && x.data.status === 'pending')
+      .sort((a, b) => Date.parse(b.data.createdAt || 0) - Date.parse(a.data.createdAt || 0))[0] || null;
+  }
   let transfer;
   if (pending) {
     transfer = { id: pending.id, ...pending.data };
@@ -95,7 +105,7 @@ export const onRequest = handler(async ({ request, env }) => {
     await markTransfer(env, transfer.id, 'completed', {
       creditedAmount: Number(credited.amount) || Number(transfer.amount) || 0,
       duplicateCredit: credited.duplicate === true,
-    });
+    }, transfer.number);
     return json({
       ok: true, completed: true, transferId: transfer.id,
       points: Number(transfer.points), usd: usd(transfer.points),
