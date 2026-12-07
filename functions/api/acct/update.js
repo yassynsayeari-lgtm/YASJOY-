@@ -11,6 +11,12 @@ export const onRequest = handler(async ({ request, env }) => {
   const { number, acc } = found;
   const susp = suspension(acc); if (susp) throw suspendedError(susp);
   const b = await readJson(request);
+  if ((acc.methodId === 'yas-shop' || b.methodId === 'yas-shop') && b.methodId !== undefined && b.methodId !== acc.methodId) {
+    throw new HttpError(403, 'فئة YAS SHOP ثابتة بعد الربط ولا يمكن تغييرها من التطبيق');
+  }
+  if (acc.methodId === 'yas-shop' && b.walletNumber !== undefined && String(b.walletNumber).trim().toUpperCase() !== String(acc.walletNumber || '').toUpperCase()) {
+    throw new HttpError(403, 'لا يمكن تغيير رقم عضوية YAS SHOP بعد التحقق');
+  }
   const set = [];
   if (b.name !== undefined && String(b.name).trim() !== '') set.push([['name'], cleanText(b.name, 2, 40, 'your name')]);
   if (b.methodId !== undefined && b.methodId !== '') {
