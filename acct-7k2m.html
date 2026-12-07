@@ -327,7 +327,8 @@ $('shopConfirmCode').onclick=async()=>{
 $('shopTransferBtn').onclick=async()=>{
  const b=$('shopTransferBtn');if(b.disabled)return;b.disabled=true;say('shopTransferMsg','Transferring all available points…');
  try{const j=await api('shop-transfer',{});if(j.pending)say('shopTransferMsg',j.message,'bad');else say('shopTransferMsg','✓ '+fmt(j.points)+' points ('+j.usd+') credited to your YAS SHOP wallet.','ok');await load(true)}
- catch(e){say('shopTransferMsg',e.message,'bad');await load(true)}finally{b.disabled=false}
+ catch(e){say('shopTransferMsg',e.message,'bad');await load(true)}
+ finally{const a=data&&data.account||{},s=data&&data.shop||{},min=Number(s.minPoints)||5000;b.disabled=!(a.methodId==='yas-shop'&&s.linked&&s.status==='active'&&s.transfersEnabled!==false&&Number(a.points)>=min)}
 };
 $('sSave').onclick=async()=>{
  const m=methods.find(x=>x.id===$('sMethod').value)||{},wallet=$('sWallet').value.trim();
