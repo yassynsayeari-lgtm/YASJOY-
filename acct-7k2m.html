@@ -131,6 +131,7 @@ input,select{background:#0f1a4a}
   <label for="fName">Name</label><input id="fName" maxlength="40" autocomplete="off" placeholder="Your name">
   <label for="fMethod">Category</label><select id="fMethod"></select>
   <div id="fIdBox"><label for="fWallet" id="fWalletLbl">ID number</label><input id="fWallet" maxlength="80" autocomplete="off" placeholder="ID number"></div>
+  <div class="card hidden" id="shopVerifyBox" style="margin-top:14px"><h3>🔐 Verify your YAS SHOP account</h3><p class="note">A 6-digit code will be sent to the email registered to this YAS SHOP VIP number.</p><button class="btn" type="button" id="shopSendCode">Send verification code</button><label for="shopCode" id="shopCodeLabel" class="hidden">Email verification code</label><input id="shopCode" class="hidden" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code"><button class="btn hidden" type="button" id="shopConfirmCode">Verify code</button><p class="msg" id="shopVerifyMsg"></p></div>
   <button class="btn" id="nextBtn">Next →</button><p class="msg" id="regMsg"></p>
  </div>
 </div></section>
