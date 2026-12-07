@@ -194,7 +194,7 @@ const app=(getApps().find(a=>a.name==='acct'))||initializeApp(firebaseConfig,'ac
 try{setPersistence(auth,browserLocalPersistence).catch(()=>{})}catch(e){}
 const $=id=>document.getElementById(id),SS={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}},del(k){try{sessionStorage.removeItem(k)}catch(e){}}};
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-let user=null,draft=null,data=null,timer=null,busy=false,methods=[];
+let user=null,draft=null,data=null,timer=null,busy=false,methods=[],shopChallengeNumber='',shopVerifiedNumber='';
 const fmt=n=>(Math.floor(Number(n)||0)).toLocaleString('en-US');
 const usd=p=>'$'+(Math.floor(Math.max(0,Math.floor(Number(p)||0))/10)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const when=v=>{if(!v)return '';const d=new Date(v);return isNaN(d)?'':d.toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'})};
@@ -211,7 +211,7 @@ async function api(path,body){
 }
 async function loadMethods(){try{const r=await fetch('/api/acct/methods');const j=await r.json();if(j&&j.ok&&Array.isArray(j.methods))methods=j.methods}catch(e){}if(!methods.length)methods=[{id:'personal',name:'Personal',requiresId:false,idLabel:''}]}
 function fillSelect(sel,selected){sel.replaceChildren();methods.forEach(m=>{const o=el('option',m.name);o.value=m.id;sel.append(o)});if(selected&&methods.some(m=>m.id===selected))sel.value=selected}
-function bindIdField(sel,box,lbl,input){const f=()=>{const m=methods.find(x=>x.id===sel.value)||{};box.classList.toggle('hidden',!m.requiresId);lbl.textContent=(m.idLabel||'ID number')+' (required)';input.placeholder=m.idLabel||'ID number'};sel.addEventListener('change',f);f();return f}
+function bindIdField(sel,box,lbl,input){const f=()=>{const m=methods.find(x=>x.id===sel.value)||{};box.classList.toggle('hidden',!m.requiresId);lbl.textContent=(m.idLabel||'ID number')+' (required)';input.placeholder=m.id==='yas-shop'?'VIP-123456':(m.idLabel||'ID number');if(box.id==='fIdBox'){$('shopVerifyBox').classList.toggle('hidden',m.id!=='yas-shop');if(m.id!=='yas-shop'){shopChallengeNumber='';shopVerifiedNumber='';$('shopCode').value='';$('shopCode').classList.add('hidden');$('shopCodeLabel').classList.add('hidden');$('shopConfirmCode').classList.add('hidden');say('shopVerifyMsg','')}else if(shopVerifiedNumber!==input.value.trim().toUpperCase()){shopVerifiedNumber=''}}};sel.addEventListener('change',f);f();return f}
 let fReg,fSet;
 function seal(){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('class','seal');const u=document.createElementNS('http://www.w3.org/2000/svg','use');u.setAttribute('href','#sealSvg');s.append(u);return s}
 function rain(){const box=$('paid');for(let i=0;i<22;i++){const c=el('span',['🪙','💰','💵','✨'][i%4],'coin');c.style.left=(Math.random()*100)+'%';c.style.animationDuration=(2.4+Math.random()*2.6)+'s';c.style.animationDelay=(Math.random()*1.2)+'s';box.append(c);setTimeout(()=>c.remove(),7000)}}
