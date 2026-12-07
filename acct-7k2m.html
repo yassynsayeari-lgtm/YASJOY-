@@ -329,6 +329,27 @@ $('shopTransferBtn').onclick=async()=>{
  try{const j=await api('shop-transfer',{});if(j.pending)say('shopTransferMsg',j.message,'bad');else say('shopTransferMsg','✓ '+fmt(j.points)+' points ('+j.usd+') credited to your YAS SHOP wallet.','ok');await load(true)}
  catch(e){say('shopTransferMsg',e.message,'bad');await load(true)}finally{b.disabled=false}
 };
+$('shopSendCode').onclick=async()=>{
+ const m=methods.find(x=>x.id===$('fMethod').value)||{},number=$('fWallet').value.trim().toUpperCase();
+ if(m.id!=='yas-shop')return;
+ if(!/^VIP-\\d{6}$/.test(number))return say('shopVerifyMsg','Enter a valid YAS SHOP VIP number.','bad');
+ const b=$('shopSendCode');b.disabled=true;say('shopVerifyMsg','Sending verification code to the email registered with YAS SHOP…');
+ try{const j=await api('shop-link-start',{number});shopChallengeNumber=number;shopVerifiedNumber='';$('shopCode').classList.remove('hidden');$('shopCodeLabel').classList.remove('hidden');$('shopConfirmCode').classList.remove('hidden');say('shopVerifyMsg',j.alreadyLinked?'This YAS SHOP account is already verified.':('Code sent to '+(j.email||'the registered email')+'. It expires in 10 minutes.'),'ok');if(j.alreadyLinked)shopVerifiedNumber=number}
+ catch(e){say('shopVerifyMsg',e.message,'bad')}finally{b.disabled=false}
+};
+$('shopConfirmCode').onclick=async()=>{
+ const number=$('fWallet').value.trim().toUpperCase(),code=$('shopCode').value.trim(),b=$('shopConfirmCode');
+ if(number!==shopChallengeNumber)return say('shopVerifyMsg','Send a new code for this VIP number first.','bad');
+ if(!/^\\d{6}$/.test(code))return say('shopVerifyMsg','Enter the 6-digit email code.','bad');
+ b.disabled=true;say('shopVerifyMsg','Verifying…');
+ try{await api('shop-link-confirm',{number,code});shopVerifiedNumber=number;say('shopVerifyMsg','✓ YAS SHOP ownership verified. You can continue.','ok')}
+ catch(e){say('shopVerifyMsg',e.message,'bad')}finally{b.disabled=false}
+};
+$('shopTransferBtn').onclick=async()=>{
+ const b=$('shopTransferBtn');if(b.disabled)return;b.disabled=true;say('shopTransferMsg','Transferring all available points…');
+ try{const j=await api('shop-transfer',{});if(j.pending)say('shopTransferMsg',j.message,'bad');else say('shopTransferMsg','✓ '+fmt(j.points)+' points ('+j.usd+') credited to your YAS SHOP wallet.','ok');await load(true)}
+ catch(e){say('shopTransferMsg',e.message,'bad');await load(true)}finally{b.disabled=false}
+};
 $('sSave').onclick=async()=>{
  const m=methods.find(x=>x.id===$('sMethod').value)||{},wallet=$('sWallet').value.trim();
  const sname=$('sName').value.trim();if(sname.length<2)return say('sMsg','Enter your name','bad');if(m.requiresId&&!wallet)return say('sMsg','Enter your '+(m.idLabel||'ID number'),'bad');
