@@ -257,6 +257,12 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Cross-project wallet transfers are created only by the signed Cloudflare service.
+    match /shopTransfers/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
