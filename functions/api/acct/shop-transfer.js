@@ -97,31 +97,35 @@ export const onRequest = handler(async ({ request, env }) => {
   }
 
   // The same transfer ID is reused on retry. YAS SHOP rejects duplicate credits atomically.
+  let credited;
   try {
-    const credited = await callShop(env, 'credit', {
+    credited = await callShop(env, 'credit', {
       transferId: transfer.id, number: transfer.shopVipNumber,
       yasjoyUid: uid, points: Number(transfer.points),
     });
-    await markTransfer(env, transfer.id, 'completed', {
-      creditedAmount: Number(credited.amount) || Number(transfer.amount) || 0,
-      duplicateCredit: credited.duplicate === true,
-    }, transfer.number);
-    return json({
-      ok: true, completed: true, transferId: transfer.id,
-      points: Number(transfer.points), usd: usd(transfer.points),
-      amount: Number(credited.amount) || Number(transfer.amount) || 0,
-    });
   } catch (e) {
-    // Explicit 4xx from the Shop bridge means it did not credit the wallet; restore the reservation.
-    // 5xx/network errors are ambiguous, so keep the reservation pending and retry with the same ID.
+    // Only a definitive rejection from YAS SHOP proves no credit was applied.
     if (e instanceof HttpError && e.status >= 400 && e.status < 500 && e.status !== 429) {
       await refundReservation(env, transfer);
       throw new HttpError(e.status, e.message);
     }
+    // Network/5xx failures are ambiguous. Keep points reserved and retry with the same transfer ID.
     return json({
       ok: true, pending: true, transferId: transfer.id,
       points: Number(transfer.points),
       message: 'التحويل قيد المعالجة. أعد الضغط على زر التحويل للمحاولة الآمنة؛ لن تُخصم النقاط مرة أخرى.',
     }, 202);
   }
+
+  // A failure to update this ledger is not a reason to refund: SHOP may already have credited.
+  // A retry will receive the same successful idempotent credit response and can finish this step.
+  await markTransfer(env, transfer.id, 'completed', {
+    creditedAmount: Number(credited.amount) || Number(transfer.amount) || 0,
+    duplicateCredit: credited.duplicate === true,
+  }, transfer.number);
+  return json({
+    ok: true, completed: true, transferId: transfer.id,
+    points: Number(transfer.points), usd: usd(transfer.points),
+    amount: Number(credited.amount) || Number(transfer.amount) || 0,
+  });
 });
