@@ -17,7 +17,7 @@ export const onRequest = handler(async ({ request, env }) => {
   const name = cleanText(b.name, 2, 40, 'your name');
   const { method, walletNumber } = await pickMethod(env, b.methodId, b.walletNumber);
   if (method.id === 'yas-shop') {
-    if (!/^VIP-\\d{6}$/.test(walletNumber)) throw new HttpError(400, 'أدخل رقم YAS SHOP VIP بصيغة VIP-123456');
+    if (!/^VIP-\d{6}$/.test(walletNumber)) throw new HttpError(400, 'أدخل رقم YAS SHOP VIP بصيغة VIP-123456');
     const link = await callShop(env, 'linkStatus', { yasjoyUid: uid, number: walletNumber });
     if (!link.linked || link.status !== 'active') throw new HttpError(403, 'تحقق من ملكية حساب YAS SHOP عبر الرمز المرسل إلى بريد المتجر أولاً');
   }
