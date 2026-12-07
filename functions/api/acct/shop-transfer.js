@@ -12,7 +12,7 @@ async function markTransfer(env, id, status, extra = {}) {
     const snap = await getDocMeta(env, `shopTransfers/${id}`);
     if (!snap) throw new HttpError(502, 'سجل التحويل غير موجود؛ لا تعِد الخصم يدوياً');
     const r = await commit(env, [write(env, `shopTransfers/${id}`, {
-      set: [[['status'], status], ...Object.entries(extra).map(([k, v]) => [[k], v]]],
+      set: [[['status'], status], ...Object.entries(extra).map(([k, v]) => [[k], v])],
       ts: [['updatedAt']], updateTime: snap.updateTime,
     })]);
     if (r.ok) return true;
