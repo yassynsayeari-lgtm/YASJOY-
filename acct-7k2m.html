@@ -296,7 +296,9 @@ $('nextBtn').onclick=()=>{
  if(name.length<2)return say('regMsg','Enter your name','bad');
  if(!m.id)return say('regMsg','Choose a category','bad');
  if(m.requiresId&&!wallet)return say('regMsg','Enter your '+(m.idLabel||'ID number'),'bad');
- draft={number:rnum,name,methodId:m.id,walletNumber:m.requiresId?wallet:''};say('regMsg','');say('pinMsg','');$('pinIn').value='';screen('pinScr');setTimeout(()=>$('pinIn').focus(),60);
+ if(m.id==='yas-shop'&&!/^VIP-\\d{6}$/i.test(wallet))return say('regMsg','Enter a YAS SHOP VIP number in the format VIP-123456','bad');
+ if(m.id==='yas-shop'&&shopVerifiedNumber!==wallet.toUpperCase())return say('regMsg','Verify the email registered to your YAS SHOP account first.','bad');
+ draft={number:rnum,name,methodId:m.id,walletNumber:m.requiresId?(m.id==='yas-shop'?wallet.toUpperCase():wallet):''};say('regMsg','');say('pinMsg','');$('pinIn').value='';screen('pinScr');setTimeout(()=>$('pinIn').focus(),60);
 };
 $('pinBack').onclick=()=>screen('setup');
 $('pinIn').addEventListener('input',()=>{$('pinIn').value=$('pinIn').value.replace(/\D/g,'').slice(0,6);if($('pinIn').value.length===6)$('pinBtn').click()});
@@ -305,6 +307,27 @@ $('pinBtn').onclick=async()=>{
  $('pinBtn').disabled=true;say('pinMsg','Creating…');
  try{await api('register',{...draft,pin});say('pinMsg','');draft=null;busy=false;await load(false)}
  catch(e){say('pinMsg',e.message,'bad');if(e.status===400&&/ID/.test(e.message)){screen('setup');say('regMsg',e.message,'bad')}$('pinIn').value=''}finally{$('pinBtn').disabled=false}
+};
+$('shopSendCode').onclick=async()=>{
+ const m=methods.find(x=>x.id===$('fMethod').value)||{},number=$('fWallet').value.trim().toUpperCase();
+ if(m.id!=='yas-shop')return;
+ if(!/^VIP-\\d{6}$/.test(number))return say('shopVerifyMsg','Enter a valid YAS SHOP VIP number.','bad');
+ const b=$('shopSendCode');b.disabled=true;say('shopVerifyMsg','Sending verification code to the registered YAS SHOP email…');
+ try{const j=await api('shop-link-start',{number});shopChallengeNumber=number;shopVerifiedNumber='';$('shopCode').classList.remove('hidden');$('shopCodeLabel').classList.remove('hidden');$('shopConfirmCode').classList.remove('hidden');say('shopVerifyMsg',j.alreadyLinked?'This YAS SHOP account is already verified.':('Code sent to '+(j.email||'the registered email')+'. It expires in 10 minutes.'),'ok');if(j.alreadyLinked)shopVerifiedNumber=number}
+ catch(e){say('shopVerifyMsg',e.message,'bad')}finally{b.disabled=false}
+};
+$('shopConfirmCode').onclick=async()=>{
+ const number=$('fWallet').value.trim().toUpperCase(),code=$('shopCode').value.trim(),b=$('shopConfirmCode');
+ if(number!==shopChallengeNumber)return say('shopVerifyMsg','Send a new code for this VIP number first.','bad');
+ if(!/^\\d{6}$/.test(code))return say('shopVerifyMsg','Enter the 6-digit email code.','bad');
+ b.disabled=true;say('shopVerifyMsg','Verifying…');
+ try{await api('shop-link-confirm',{number,code});shopVerifiedNumber=number;say('shopVerifyMsg','✓ YAS SHOP ownership verified. You can continue.','ok')}
+ catch(e){say('shopVerifyMsg',e.message,'bad')}finally{b.disabled=false}
+};
+$('shopTransferBtn').onclick=async()=>{
+ const b=$('shopTransferBtn');if(b.disabled)return;b.disabled=true;say('shopTransferMsg','Transferring all available points…');
+ try{const j=await api('shop-transfer',{});if(j.pending)say('shopTransferMsg',j.message,'bad');else say('shopTransferMsg','✓ '+fmt(j.points)+' points ('+j.usd+') credited to your YAS SHOP wallet.','ok');await load(true)}
+ catch(e){say('shopTransferMsg',e.message,'bad');await load(true)}finally{b.disabled=false}
 };
 $('sSave').onclick=async()=>{
  const m=methods.find(x=>x.id===$('sMethod').value)||{},wallet=$('sWallet').value.trim();
